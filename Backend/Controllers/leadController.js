@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Lead from "../Models/leadModel.js";
 import { createLeadSchema } from "../validators/leadSchema.js";
 import { successResponse, errorResponse } from "../utils/response.js";
@@ -92,5 +93,35 @@ export const getLeads = async (req, res) => {
   } catch (err) {
     console.error("[getLeads] Unexpected error:", err);
     return errorResponse(res, 500, "Failed to fetch leads");
+  }
+};
+
+// GET LEAD BY ID (WITH RBAC)
+export const getLeadById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id)
+      .populate("assignedTo", "username email")
+      .populate("createdBy", "username email")
+      .lean();
+
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    // RBAC constraint: MEMBER can only access if they are the assignee
+    if (req.user.role === "MEMBER" && (!lead.assignedTo || lead.assignedTo._id.toString() !== req.user._id.toString())) {
+      return errorResponse(res, 403, "You do not have permission to view this lead");
+    }
+
+    return successResponse(res, 200, "Lead fetched successfully", lead);
+  } catch (err) {
+    console.error("[getLeadById] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to fetch lead");
   }
 };

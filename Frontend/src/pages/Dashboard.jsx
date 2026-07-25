@@ -125,7 +125,11 @@ function Dashboard() {
               {leads.map((l) => (
                 <li key={l._id} className="user-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                    <strong>{l.name}</strong>
+                    <strong>
+                      <Link to={`/leads/${l._id}`} style={{ color: '#4a90d9', textDecoration: 'none' }}>
+                        {l.name}
+                      </Link>
+                    </strong>
                     <span style={{
                       padding: '0.2rem 0.5rem',
                       borderRadius: '4px',

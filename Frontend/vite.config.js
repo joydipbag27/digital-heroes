@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:4000',
       '/admin': 'http://localhost:4000',
+      '/api': 'http://localhost:4000',
     },
   },
 })

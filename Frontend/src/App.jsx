@@ -4,6 +4,7 @@ import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import AdminPanel from './pages/AdminPanel.jsx'
+import CreateLead from './pages/CreateLead.jsx'
 
 export const AuthContext = createContext(null)
 
@@ -61,6 +62,7 @@ function App() {
               )
             }
           />
+          <Route path="/leads" element={<CreateLead />} />
           <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
         </Routes>
       </BrowserRouter>

@@ -65,6 +65,9 @@ function Login() {
         <p className="link">
           Don't have an account? <Link to="/register">Register</Link>
         </p>
+        <p className="link" style={{ marginTop: '0.5rem' }}>
+          Need to submit a lead? <Link to="/leads">Submit a Lead</Link>
+        </p>
       </div>
     </div>
   )

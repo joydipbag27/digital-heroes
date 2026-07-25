@@ -19,6 +19,7 @@ function Dashboard() {
       <div className="page-header">
         <h1>Dashboard</h1>
         <div className="nav-links">
+          <Link to="/leads">Submit a Lead</Link>
           {user.role === 'ADMIN' && <Link to="/admin">Admin Panel</Link>}
           <button className="btn btn-danger btn-sm" onClick={handleLogout}>
             Logout

@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
 import Lead from "../Models/leadModel.js";
 import User from "../Models/userModel.js";
-import { createLeadSchema, assignLeadSchema, updateStatusSchema } from "../validators/leadSchema.js";
+import Note from "../Models/noteModel.js";
+import Activity from "../Models/activityModel.js";
+import { createLeadSchema, assignLeadSchema, updateStatusSchema, createNoteSchema } from "../validators/leadSchema.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 import { LEAD_STATUS_TRANSITIONS } from "../utils/leadStatus.js";
 
@@ -21,6 +23,13 @@ export const createLead = async (req, res) => {
       message,
       createdBy: req.user ? req.user._id : null,
       assignedTo: null,
+    });
+
+    await Activity.create({
+      leadId: lead._id,
+      type: "CREATED",
+      description: "Lead created",
+      performedBy: req.user ? req.user._id : null,
     });
 
     return successResponse(res, 201, "Lead created successfully", lead);
@@ -161,6 +170,13 @@ export const assignLead = async (req, res) => {
     lead.assignedTo = targetUser._id;
     await lead.save();
 
+    await Activity.create({
+      leadId: lead._id,
+      type: "ASSIGNED",
+      description: `Lead assigned to ${targetUser.username}`,
+      performedBy: req.user._id,
+    });
+
     const populatedLead = await Lead.findById(lead._id)
       .populate("assignedTo", "username email")
       .populate("createdBy", "username email")
@@ -206,6 +222,13 @@ export const updateLeadStatus = async (req, res) => {
     lead.status = status;
     await lead.save();
 
+    await Activity.create({
+      leadId: lead._id,
+      type: "STATUS_UPDATED",
+      description: `Lead status changed from ${currentStatus} to ${status}`,
+      performedBy: req.user._id,
+    });
+
     const populatedLead = await Lead.findById(lead._id)
       .populate("assignedTo", "username email")
       .populate("createdBy", "username email")
@@ -215,5 +238,115 @@ export const updateLeadStatus = async (req, res) => {
   } catch (err) {
     console.error("[updateLeadStatus] Unexpected error:", err);
     return errorResponse(res, 500, "Failed to update lead status");
+  }
+};
+
+// ADD NOTE TO LEAD
+export const addNote = async (req, res) => {
+  const { success, data, error } = createNoteSchema.safeParse(req.body);
+  if (!success) return errorResponse(res, 400, error.issues[0].message);
+
+  const { text } = data;
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id).lean();
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    // RBAC: ADMIN or MEMBER assigned to the lead
+    if (req.user.role === "MEMBER" && (!lead.assignedTo || lead.assignedTo.toString() !== req.user._id.toString())) {
+      return errorResponse(res, 403, "You do not have permission to add a note to this lead");
+    }
+
+    const note = await Note.create({
+      leadId: id,
+      text,
+      createdBy: req.user._id,
+    });
+
+    // Log Activity
+    await Activity.create({
+      leadId: id,
+      type: "NOTE_ADDED",
+      description: "Added a note",
+      performedBy: req.user._id,
+    });
+
+    const populatedNote = await Note.findById(note._id)
+      .populate("createdBy", "username email")
+      .lean();
+
+    return successResponse(res, 201, "Note added successfully", populatedNote);
+  } catch (err) {
+    console.error("[addNote] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to add note");
+  }
+};
+
+// GET LEAD NOTES
+export const getLeadNotes = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id).lean();
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    // RBAC: ADMIN or MEMBER assigned to lead
+    if (req.user.role === "MEMBER" && (!lead.assignedTo || lead.assignedTo.toString() !== req.user._id.toString())) {
+      return errorResponse(res, 403, "You do not have permission to view notes for this lead");
+    }
+
+    const notes = await Note.find({ leadId: id })
+      .sort({ createdAt: -1 })
+      .populate("createdBy", "username email")
+      .lean();
+
+    return successResponse(res, 200, "Notes fetched successfully", notes);
+  } catch (err) {
+    console.error("[getLeadNotes] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to fetch notes");
+  }
+};
+
+// GET LEAD ACTIVITIES
+export const getLeadActivities = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id).lean();
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    // RBAC: ADMIN or MEMBER assigned to lead
+    if (req.user.role === "MEMBER" && (!lead.assignedTo || lead.assignedTo.toString() !== req.user._id.toString())) {
+      return errorResponse(res, 403, "You do not have permission to view activities for this lead");
+    }
+
+    const activities = await Activity.find({ leadId: id })
+      .sort({ createdAt: -1 })
+      .populate("performedBy", "username email")
+      .lean();
+
+    return successResponse(res, 200, "Activities fetched successfully", activities);
+  } catch (err) {
+    console.error("[getLeadActivities] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to fetch activities");
   }
 };

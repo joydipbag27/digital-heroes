@@ -28,6 +28,36 @@ function LeadDetail() {
   // Status update state
   const [statusLoading, setStatusLoading] = useState(false)
 
+  // Notes & Activities state
+  const [notes, setNotes] = useState([])
+  const [activities, setActivities] = useState([])
+  const [newNoteText, setNewNoteText] = useState('')
+  const [noteLoading, setNoteLoading] = useState(false)
+
+  const fetchNotes = async () => {
+    try {
+      const res = await fetch(`/api/leads/${id}/notes`)
+      const data = await res.json()
+      if (data.success) {
+        setNotes(data.data)
+      }
+    } catch (err) {
+      console.error('Error fetching notes:', err)
+    }
+  }
+
+  const fetchActivities = async () => {
+    try {
+      const res = await fetch(`/api/leads/${id}/activities`)
+      const data = await res.json()
+      if (data.success) {
+        setActivities(data.data)
+      }
+    } catch (err) {
+      console.error('Error fetching activities:', err)
+    }
+  }
+
   const handleStatusUpdate = async (selectedStatus) => {
     setStatusLoading(true)
     try {
@@ -40,6 +70,7 @@ function LeadDetail() {
       if (data.success) {
         setLead(data.data)
         alert('Lead status updated successfully!')
+        fetchActivities() // refresh trail
       } else {
         alert(data.error || 'Failed to update status')
       }
@@ -68,6 +99,8 @@ function LeadDetail() {
 
   useEffect(() => {
     fetchLead()
+    fetchNotes()
+    fetchActivities()
   }, [id])
 
   const handleSearch = async (e) => {
@@ -110,6 +143,7 @@ function LeadDetail() {
       if (data.success) {
         setLead(data.data)
         alert('Lead assigned successfully!')
+        fetchActivities()
       } else {
         alert(data.error || 'Assignment failed')
       }
@@ -117,6 +151,32 @@ function LeadDetail() {
       alert('Error assigning lead')
     } finally {
       setAssignLoading(false)
+    }
+  }
+
+  const handlePostNote = async (e) => {
+    e.preventDefault()
+    if (!newNoteText.trim()) return
+
+    setNoteLoading(true)
+    try {
+      const res = await fetch(`/api/leads/${id}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: newNoteText }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        setNewNoteText('')
+        fetchNotes()
+        fetchActivities()
+      } else {
+        alert(data.error || 'Failed to add note')
+      }
+    } catch {
+      alert('Error adding note')
+    } finally {
+      setNoteLoading(false)
     }
   }
 
@@ -243,6 +303,70 @@ function LeadDetail() {
                 </form>
               ) : (
                 searchQuery && !searchLoading && <p style={{ fontSize: '0.9rem', color: '#666' }}>No members found. Try a different query.</p>
+              )}
+            </div>
+          )}
+          {/* Notes Section */}
+          {user && (user.role === 'ADMIN' || lead.assignedTo?._id === user._id) && (
+            <div className="info-card" style={{ marginTop: '1.5rem' }}>
+              <h3>Lead Notes</h3>
+
+              {/* Add Note Form */}
+              <form onSubmit={handlePostNote} style={{ marginTop: '1rem', marginBottom: '1.5rem' }}>
+                <div className="form-group">
+                  <textarea
+                    placeholder="Type note content..."
+                    value={newNoteText}
+                    onChange={(e) => setNewNoteText(e.target.value)}
+                    required
+                    rows={3}
+                    style={{ width: '100%', padding: '0.6rem 0.8rem', border: '1px solid #ddd', borderRadius: '4px', resize: 'vertical' }}
+                  />
+                </div>
+                <button className="btn" type="submit" disabled={noteLoading} style={{ width: 'auto', marginTop: 0 }}>
+                  {noteLoading ? 'Adding Note...' : 'Add Note'}
+                </button>
+              </form>
+
+              {/* Notes List */}
+              {notes.length === 0 ? (
+                <p style={{ fontSize: '0.9rem', color: '#666' }}>No notes added yet.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  {notes.map((n) => (
+                    <div key={n._id} style={{ background: '#fcfcfc', border: '1px solid #eee', padding: '0.75rem', borderRadius: '6px' }}>
+                      <p style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}>{n.text}</p>
+                      <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.4rem' }}>
+                        By {n.createdBy?.username || 'Unknown'} on {new Date(n.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Activity Trail Section */}
+          {user && (user.role === 'ADMIN' || lead.assignedTo?._id === user._id) && (
+            <div className="info-card" style={{ marginTop: '1.5rem' }}>
+              <h3>Activity Trail</h3>
+              
+              {activities.length === 0 ? (
+                <p style={{ fontSize: '0.9rem', color: '#666', marginTop: '1rem' }}>No activity logged yet.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1rem' }}>
+                  {activities.map((a) => (
+                    <div key={a._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', paddingBottom: '0.5rem', borderBottom: '1px dashed #eee' }}>
+                      <div>
+                        <strong style={{ color: '#4a90d9', marginRight: '0.5rem' }}>[{a.type}]</strong>
+                        <span>{a.description}</span>
+                      </div>
+                      <span style={{ color: '#999', fontSize: '0.75rem' }}>
+                        {a.performedBy?.username || 'Guest'} @ {new Date(a.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}

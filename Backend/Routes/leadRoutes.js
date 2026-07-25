@@ -1,5 +1,14 @@
 import express from "express";
-import { createLead, getLeads, getLeadById, assignLead, updateLeadStatus } from "../Controllers/leadController.js";
+import {
+  createLead,
+  getLeads,
+  getLeadById,
+  assignLead,
+  updateLeadStatus,
+  addNote,
+  getLeadNotes,
+  getLeadActivities,
+} from "../Controllers/leadController.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { roles } from "../config/roles.js";
@@ -21,5 +30,12 @@ router.patch("/:id/assign", authenticate, authorize(roles.ADMIN), customRateLimi
 
 // Authenticated endpoint for updating lead status
 router.patch("/:id/status", authenticate, customRateLimit(1, 20), updateLeadStatus);
+
+// Authenticated endpoints for lead notes
+router.post("/:id/notes", authenticate, customRateLimit(1, 10), addNote);
+router.get("/:id/notes", authenticate, customRateLimit(1, 20), getLeadNotes);
+
+// Authenticated endpoint for lead activities
+router.get("/:id/activities", authenticate, customRateLimit(1, 20), getLeadActivities);
 
 export default router;

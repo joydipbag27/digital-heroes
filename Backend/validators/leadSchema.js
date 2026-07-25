@@ -40,3 +40,11 @@ export const updateStatusSchema = z.object({
     errorMap: () => ({ message: "Invalid status value" }),
   }),
 });
+
+export const createNoteSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Note content cannot be empty")
+    .max(1000, "Note content cannot exceed 1000 characters"),
+});

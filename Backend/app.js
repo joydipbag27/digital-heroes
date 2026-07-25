@@ -6,6 +6,7 @@ import helmet from "helmet";
 import { authenticate } from "./middlewares/authenticate.js";
 import authRoutes from "./Routes/authRoutes.js";
 import adminRoutes from "./Routes/adminRoutes.js";
+import leadRoutes from "./Routes/leadRoutes.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use(
 // Routes
 app.use("/auth", authRoutes);
 app.use("/admin", authenticate, adminRoutes);
+app.use("/api/leads", leadRoutes);
 
 // Global error handler
 app.use((error, req, res, next) => {

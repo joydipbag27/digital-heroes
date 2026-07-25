@@ -1,10 +1,14 @@
 import express from "express";
-import { createLead } from "../Controllers/leadController.js";
+import { createLead, getLeads } from "../Controllers/leadController.js";
+import { authenticate } from "../middlewares/authenticate.js";
 import { customRateLimit } from "../middlewares/rateLimit.js";
 
 const router = express.Router();
 
 // Public endpoint for lead creation
 router.post("/", customRateLimit(1, 10), createLead);
+
+// Authenticated endpoint for listing leads
+router.get("/", authenticate, customRateLimit(1, 40), getLeads);
 
 export default router;

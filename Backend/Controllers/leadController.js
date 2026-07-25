@@ -26,3 +26,71 @@ export const createLead = async (req, res) => {
     return errorResponse(res, 500, "Failed to create lead. Please try again.");
   }
 };
+
+// GET LEADS (LIST WITH PAGINATION, FILTERS, SEARCH, RBAC)
+export const getLeads = async (req, res) => {
+  try {
+    const { page = 1, limit = 20, status, assignedTo, search } = req.query;
+
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.max(1, Math.min(parseInt(limit, 10) || 20, 100));
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    // 1. RBAC Constraints
+    const query = {};
+    if (req.user.role === "MEMBER") {
+      query.assignedTo = req.user._id;
+    } else if (req.user.role === "ADMIN") {
+      if (assignedTo) {
+        query.assignedTo = assignedTo;
+      }
+    }
+
+    // 2. Filters
+    if (status) {
+      query.status = status;
+    }
+
+    // 3. Search (case-insensitive regex match on name, email, company)
+    if (search) {
+      const searchRegex = new RegExp(search, "i");
+      query.$or = [
+        { name: searchRegex },
+        { email: searchRegex },
+        { company: searchRegex },
+      ];
+    }
+
+    const [leads, totalItems] = await Promise.all([
+      Lead.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parsedLimit)
+        .populate("assignedTo", "username email")
+        .populate("createdBy", "username email")
+        .lean(),
+      Lead.countDocuments(query),
+    ]);
+
+    const totalPages = Math.ceil(totalItems / parsedLimit);
+    const hasNextPage = parsedPage < totalPages;
+    const hasPreviousPage = parsedPage > 1;
+
+    return res.status(200).json({
+      success: true,
+      message: "Leads fetched successfully",
+      data: leads,
+      pagination: {
+        page: parsedPage,
+        limit: parsedLimit,
+        totalItems,
+        totalPages,
+        hasNextPage,
+        hasPreviousPage,
+      },
+    });
+  } catch (err) {
+    console.error("[getLeads] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to fetch leads");
+  }
+};

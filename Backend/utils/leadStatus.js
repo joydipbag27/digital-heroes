@@ -1,0 +1,8 @@
+export const LEAD_STATUS_TRANSITIONS = {
+  NEW: ["CONTACTED"],
+  CONTACTED: ["QUALIFIED", "LOST"],
+  QUALIFIED: ["PROPOSAL_SENT", "LOST"],
+  PROPOSAL_SENT: ["WON", "LOST"],
+  WON: [],
+  LOST: [],
+};

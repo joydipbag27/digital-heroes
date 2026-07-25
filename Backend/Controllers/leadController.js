@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
 import Lead from "../Models/leadModel.js";
 import User from "../Models/userModel.js";
-import { createLeadSchema, assignLeadSchema } from "../validators/leadSchema.js";
+import { createLeadSchema, assignLeadSchema, updateStatusSchema } from "../validators/leadSchema.js";
 import { successResponse, errorResponse } from "../utils/response.js";
+import { LEAD_STATUS_TRANSITIONS } from "../utils/leadStatus.js";
 
 // CREATE LEAD
 export const createLead = async (req, res) => {
@@ -169,5 +170,50 @@ export const assignLead = async (req, res) => {
   } catch (err) {
     console.error("[assignLead] Unexpected error:", err);
     return errorResponse(res, 500, "Failed to assign lead");
+  }
+};
+
+// UPDATE LEAD STATUS
+export const updateLeadStatus = async (req, res) => {
+  const { success, data, error } = updateStatusSchema.safeParse(req.body);
+  if (!success) return errorResponse(res, 400, error.issues[0].message);
+
+  const { status } = data;
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id);
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    // RBAC: MEMBER can only update if assigned to them. ADMIN can update any.
+    if (req.user.role === "MEMBER" && (!lead.assignedTo || lead.assignedTo.toString() !== req.user._id.toString())) {
+      return errorResponse(res, 403, "You do not have permission to update this lead's status");
+    }
+
+    // Status transition validation
+    const currentStatus = lead.status;
+    const allowedTransitions = LEAD_STATUS_TRANSITIONS[currentStatus] || [];
+    if (!allowedTransitions.includes(status)) {
+      return errorResponse(res, 400, `Cannot transition lead from ${currentStatus} to ${status}.`);
+    }
+
+    lead.status = status;
+    await lead.save();
+
+    const populatedLead = await Lead.findById(lead._id)
+      .populate("assignedTo", "username email")
+      .populate("createdBy", "username email")
+      .lean();
+
+    return successResponse(res, 200, "Lead status updated successfully", populatedLead);
+  } catch (err) {
+    console.error("[updateLeadStatus] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to update lead status");
   }
 };

@@ -34,3 +34,9 @@ export const assignLeadSchema = z.object({
     .trim()
     .regex(/^[a-f\d]{24}$/i, "Invalid User ID format"),
 });
+
+export const updateStatusSchema = z.object({
+  status: z.enum(["NEW", "CONTACTED", "QUALIFIED", "PROPOSAL_SENT", "WON", "LOST"], {
+    errorMap: () => ({ message: "Invalid status value" }),
+  }),
+});

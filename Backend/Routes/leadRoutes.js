@@ -1,5 +1,5 @@
 import express from "express";
-import { createLead, getLeads, getLeadById, assignLead } from "../Controllers/leadController.js";
+import { createLead, getLeads, getLeadById, assignLead, updateLeadStatus } from "../Controllers/leadController.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { roles } from "../config/roles.js";
@@ -18,5 +18,8 @@ router.get("/:id", authenticate, customRateLimit(1, 40), getLeadById);
 
 // Authenticated admin-only endpoint for assigning a lead
 router.patch("/:id/assign", authenticate, authorize(roles.ADMIN), customRateLimit(1, 20), assignLead);
+
+// Authenticated endpoint for updating lead status
+router.patch("/:id/status", authenticate, customRateLimit(1, 20), updateLeadStatus);
 
 export default router;

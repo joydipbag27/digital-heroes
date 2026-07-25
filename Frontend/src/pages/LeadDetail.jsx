@@ -2,6 +2,15 @@ import { useEffect, useState, useContext } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { AuthContext } from '../App.jsx'
 
+const LEAD_STATUS_TRANSITIONS = {
+  NEW: ["CONTACTED"],
+  CONTACTED: ["QUALIFIED", "LOST"],
+  QUALIFIED: ["PROPOSAL_SENT", "LOST"],
+  PROPOSAL_SENT: ["WON", "LOST"],
+  WON: [],
+  LOST: [],
+};
+
 function LeadDetail() {
   const { id } = useParams()
   const { user } = useContext(AuthContext)
@@ -15,6 +24,31 @@ function LeadDetail() {
   const [selectedMemberId, setSelectedMemberId] = useState('')
   const [searchLoading, setSearchLoading] = useState(false)
   const [assignLoading, setAssignLoading] = useState(false)
+
+  // Status update state
+  const [statusLoading, setStatusLoading] = useState(false)
+
+  const handleStatusUpdate = async (selectedStatus) => {
+    setStatusLoading(true)
+    try {
+      const res = await fetch(`/api/leads/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: selectedStatus }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        setLead(data.data)
+        alert('Lead status updated successfully!')
+      } else {
+        alert(data.error || 'Failed to update status')
+      }
+    } catch {
+      alert('Error updating status')
+    } finally {
+      setStatusLoading(false)
+    }
+  }
 
   const fetchLead = async () => {
     try {
@@ -142,11 +176,35 @@ function LeadDetail() {
                 <p><strong>Created At:</strong> {new Date(lead.createdAt).toLocaleString()}</p>
                 <p><strong>Updated At:</strong> {new Date(lead.updatedAt).toLocaleString()}</p>
               </div>
+
+              {user && (user.role === 'ADMIN' || lead.assignedTo?._id === user._id) && (() => {
+                const allowedNextStatuses = LEAD_STATUS_TRANSITIONS[lead.status] || [];
+                return (
+                  <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee' }}>
+                    <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>Update Status</label>
+                    {allowedNextStatuses.length === 0 ? (
+                      <p style={{ fontSize: '0.9rem', color: '#666', fontStyle: 'italic' }}>Status finalized ({lead.status}). No further transitions allowed.</p>
+                    ) : (
+                      <select
+                        value={lead.status}
+                        onChange={(e) => handleStatusUpdate(e.target.value)}
+                        disabled={statusLoading}
+                        style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid #ddd', width: '200px' }}
+                      >
+                        <option value={lead.status}>{lead.status}</option>
+                        {allowedNextStatuses.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
           {/* Admin Assignment Section */}
-          {user && user.role === 'ADMIN' && (
+          {user && user.role === 'ADMIN' && !lead.assignedTo && (
             <div className="info-card">
               <h3>Assign Lead</h3>
               

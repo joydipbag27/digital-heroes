@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch --env-file=.env.local server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -18,5 +19,10 @@
     "helmet": "^8.1.0",
     "mongoose": "^8.19.2",
     "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@shelf/jest-mongodb": "^6.0.2",
+    "jest": "^30.4.2",
+    "supertest": "^7.2.2"
   }
 }

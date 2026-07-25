@@ -7,6 +7,7 @@ import { authenticate } from "./middlewares/authenticate.js";
 import authRoutes from "./Routes/authRoutes.js";
 import adminRoutes from "./Routes/adminRoutes.js";
 import leadRoutes from "./Routes/leadRoutes.js";
+import userRoutes from "./Routes/userRoutes.js";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.use(
 app.use("/auth", authRoutes);
 app.use("/admin", authenticate, adminRoutes);
 app.use("/api/leads", leadRoutes);
+app.use("/api/users", userRoutes);
 
 // Global error handler
 app.use((error, req, res, next) => {

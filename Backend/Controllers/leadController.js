@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Lead from "../Models/leadModel.js";
-import { createLeadSchema } from "../validators/leadSchema.js";
+import User from "../Models/userModel.js";
+import { createLeadSchema, assignLeadSchema } from "../validators/leadSchema.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 
 // CREATE LEAD
@@ -123,5 +124,50 @@ export const getLeadById = async (req, res) => {
   } catch (err) {
     console.error("[getLeadById] Unexpected error:", err);
     return errorResponse(res, 500, "Failed to fetch lead");
+  }
+};
+
+// ASSIGN LEAD (ADMIN ONLY)
+export const assignLead = async (req, res) => {
+  const { success, data, error } = assignLeadSchema.safeParse(req.body);
+  if (!success) return errorResponse(res, 400, error.issues[0].message);
+
+  const { assignedTo } = data;
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const [lead, targetUser] = await Promise.all([
+      Lead.findById(id),
+      User.findById(assignedTo),
+    ]);
+
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    if (!targetUser) {
+      return errorResponse(res, 404, "User not found");
+    }
+
+    if (targetUser.role !== "MEMBER") {
+      return errorResponse(res, 403, "Leads can only be assigned to MEMBER users");
+    }
+
+    lead.assignedTo = targetUser._id;
+    await lead.save();
+
+    const populatedLead = await Lead.findById(lead._id)
+      .populate("assignedTo", "username email")
+      .populate("createdBy", "username email")
+      .lean();
+
+    return successResponse(res, 200, "Lead assigned successfully", populatedLead);
+  } catch (err) {
+    console.error("[assignLead] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to assign lead");
   }
 };

@@ -1,6 +1,8 @@
 import express from "express";
-import { createLead, getLeads, getLeadById } from "../Controllers/leadController.js";
+import { createLead, getLeads, getLeadById, assignLead } from "../Controllers/leadController.js";
 import { authenticate } from "../middlewares/authenticate.js";
+import { authorize } from "../middlewares/authorize.js";
+import { roles } from "../config/roles.js";
 import { customRateLimit } from "../middlewares/rateLimit.js";
 
 const router = express.Router();
@@ -13,5 +15,8 @@ router.get("/", authenticate, customRateLimit(1, 40), getLeads);
 
 // Authenticated endpoint for viewing a single lead by ID
 router.get("/:id", authenticate, customRateLimit(1, 40), getLeadById);
+
+// Authenticated admin-only endpoint for assigning a lead
+router.patch("/:id/assign", authenticate, authorize(roles.ADMIN), customRateLimit(1, 20), assignLead);
 
 export default router;

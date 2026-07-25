@@ -27,3 +27,10 @@ export const createLeadSchema = z.object({
     .max(1000, "Message can't exceed 1000 characters")
     .optional(),
 });
+
+export const assignLeadSchema = z.object({
+  assignedTo: z
+    .string()
+    .trim()
+    .regex(/^[a-f\d]{24}$/i, "Invalid User ID format"),
+});

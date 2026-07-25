@@ -1,31 +1,90 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useContext } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { AuthContext } from '../App.jsx'
 
 function LeadDetail() {
   const { id } = useParams()
+  const { user } = useContext(AuthContext)
   const [lead, setLead] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    const fetchLead = async () => {
-      try {
-        const res = await fetch(`/api/leads/${id}`)
-        const data = await res.json()
-        if (data.success) {
-          setLead(data.data)
-        } else {
-          setError(data.error || 'Failed to fetch lead details')
-        }
-      } catch {
-        setError('Something went wrong while fetching lead details')
-      } finally {
-        setLoading(false)
-      }
-    }
+  // Search & assignment state
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState([])
+  const [selectedMemberId, setSelectedMemberId] = useState('')
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [assignLoading, setAssignLoading] = useState(false)
 
+  const fetchLead = async () => {
+    try {
+      const res = await fetch(`/api/leads/${id}`)
+      const data = await res.json()
+      if (data.success) {
+        setLead(data.data)
+      } else {
+        setError(data.error || 'Failed to fetch lead details')
+      }
+    } catch {
+      setError('Something went wrong while fetching lead details')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
     fetchLead()
   }, [id])
+
+  const handleSearch = async (e) => {
+    e.preventDefault()
+    if (!searchQuery.trim()) return
+
+    setSearchLoading(true)
+    try {
+      const res = await fetch(`/api/users/search?query=${encodeURIComponent(searchQuery)}`)
+      const data = await res.json()
+      if (data.success) {
+        setSearchResults(data.data)
+        if (data.data.length > 0) {
+          setSelectedMemberId(data.data[0]._id)
+        } else {
+          setSelectedMemberId('')
+        }
+      } else {
+        alert(data.error || 'Failed to search members')
+      }
+    } catch {
+      alert('Error searching members')
+    } finally {
+      setSearchLoading(false)
+    }
+  }
+
+  const handleAssign = async (e) => {
+    e.preventDefault()
+    if (!selectedMemberId) return
+
+    setAssignLoading(true)
+    try {
+      const res = await fetch(`/api/leads/${id}/assign`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assignedTo: selectedMemberId }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        setLead(data.data)
+        alert('Lead assigned successfully!')
+      } else {
+        alert(data.error || 'Assignment failed')
+      }
+    } catch {
+      alert('Error assigning lead')
+    } finally {
+      setAssignLoading(false)
+    }
+  }
 
   if (loading) {
     return <div className="loading">Loading lead details...</div>
@@ -52,37 +111,83 @@ function LeadDetail() {
       </div>
 
       {lead && (
-        <div className="info-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem', borderBottom: '1px solid #eee', paddingBottom: '0.75rem' }}>
-            <h2 style={{ fontSize: '1.4rem' }}>{lead.name}</h2>
-            <span style={{
-              padding: '0.3rem 0.6rem',
-              borderRadius: '4px',
-              fontSize: '0.85rem',
-              fontWeight: 'bold',
-              background: '#e0f7fa',
-              color: '#006064'
-            }}>{lead.status}</span>
-          </div>
+        <div>
+          <div className="info-card" style={{ marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem', borderBottom: '1px solid #eee', paddingBottom: '0.75rem' }}>
+              <h2 style={{ fontSize: '1.4rem' }}>{lead.name}</h2>
+              <span style={{
+                padding: '0.3rem 0.6rem',
+                borderRadius: '4px',
+                fontSize: '0.85rem',
+                fontWeight: 'bold',
+                background: '#e0f7fa',
+                color: '#006064'
+              }}>{lead.status}</span>
+            </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.95rem' }}>
-            <p><strong>Email:</strong> {lead.email}</p>
-            <p><strong>Phone:</strong> {lead.phone}</p>
-            {lead.company && <p><strong>Company:</strong> {lead.company}</p>}
-            {lead.message && (
-              <div style={{ marginTop: '0.5rem', background: '#f9f9f9', padding: '0.75rem', borderRadius: '4px', borderLeft: '3px solid #ddd' }}>
-                <strong>Message:</strong>
-                <p style={{ marginTop: '0.25rem', whiteSpace: 'pre-wrap', color: '#555' }}>{lead.message}</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.95rem' }}>
+              <p><strong>Email:</strong> {lead.email}</p>
+              <p><strong>Phone:</strong> {lead.phone}</p>
+              {lead.company && <p><strong>Company:</strong> {lead.company}</p>}
+              {lead.message && (
+                <div style={{ marginTop: '0.5rem', background: '#f9f9f9', padding: '0.75rem', borderRadius: '4px', borderLeft: '3px solid #ddd' }}>
+                  <strong>Message:</strong>
+                  <p style={{ marginTop: '0.25rem', whiteSpace: 'pre-wrap', color: '#555' }}>{lead.message}</p>
+                </div>
+              )}
+              
+              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee', fontSize: '0.85rem', color: '#666' }}>
+                <p><strong>Assigned To:</strong> {lead.assignedTo?.username || 'Unassigned'} ({lead.assignedTo?.email || 'N/A'})</p>
+                <p><strong>Created By:</strong> {lead.createdBy?.username || 'Guest'} ({lead.createdBy?.email || 'N/A'})</p>
+                <p><strong>Created At:</strong> {new Date(lead.createdAt).toLocaleString()}</p>
+                <p><strong>Updated At:</strong> {new Date(lead.updatedAt).toLocaleString()}</p>
               </div>
-            )}
-            
-            <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee', fontSize: '0.85rem', color: '#666' }}>
-              <p><strong>Assigned To:</strong> {lead.assignedTo?.username || 'Unassigned'} ({lead.assignedTo?.email || 'N/A'})</p>
-              <p><strong>Created By:</strong> {lead.createdBy?.username || 'Guest'} ({lead.createdBy?.email || 'N/A'})</p>
-              <p><strong>Created At:</strong> {new Date(lead.createdAt).toLocaleString()}</p>
-              <p><strong>Updated At:</strong> {new Date(lead.updatedAt).toLocaleString()}</p>
             </div>
           </div>
+
+          {/* Admin Assignment Section */}
+          {user && user.role === 'ADMIN' && (
+            <div className="info-card">
+              <h3>Assign Lead</h3>
+              
+              <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.5rem', margin: '1rem 0' }}>
+                <input
+                  type="text"
+                  placeholder="Search members by username or email..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{ flex: 1, padding: '0.5rem', borderRadius: '4px', border: '1px solid #ddd' }}
+                />
+                <button className="btn" type="submit" disabled={searchLoading} style={{ width: 'auto', marginTop: 0 }}>
+                  {searchLoading ? 'Searching...' : 'Search'}
+                </button>
+              </form>
+
+              {searchResults.length > 0 ? (
+                <form onSubmit={handleAssign}>
+                  <div className="form-group">
+                    <label>Select Member</label>
+                    <select
+                      value={selectedMemberId}
+                      onChange={(e) => setSelectedMemberId(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.8rem', border: '1px solid #ddd', borderRadius: '4px' }}
+                    >
+                      {searchResults.map((m) => (
+                        <option key={m._id} value={m._id}>
+                          {m.name} ({m.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button className="btn" type="submit" disabled={assignLoading}>
+                    {assignLoading ? 'Assigning...' : 'Assign Lead'}
+                  </button>
+                </form>
+              ) : (
+                searchQuery && !searchLoading && <p style={{ fontSize: '0.9rem', color: '#666' }}>No members found. Try a different query.</p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

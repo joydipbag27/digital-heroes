@@ -3,7 +3,7 @@ import Lead from "../Models/leadModel.js";
 import User from "../Models/userModel.js";
 import Note from "../Models/noteModel.js";
 import Activity from "../Models/activityModel.js";
-import { createLeadSchema, assignLeadSchema, updateStatusSchema, createNoteSchema } from "../validators/leadSchema.js";
+import { createLeadSchema, assignLeadSchema, updateStatusSchema, updateLeadSchema, createNoteSchema } from "../validators/leadSchema.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 import { LEAD_STATUS_TRANSITIONS } from "../utils/leadStatus.js";
 
@@ -238,6 +238,76 @@ export const updateLeadStatus = async (req, res) => {
   } catch (err) {
     console.error("[updateLeadStatus] Unexpected error:", err);
     return errorResponse(res, 500, "Failed to update lead status");
+  }
+};
+
+// UPDATE LEAD
+export const updateLead = async (req, res) => {
+  const { success, data, error } = updateLeadSchema.safeParse(req.body);
+  if (!success) return errorResponse(res, 400, error.issues[0].message);
+
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id);
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    if (req.user.role === "MEMBER" && (!lead.assignedTo || lead.assignedTo.toString() !== req.user._id.toString())) {
+      return errorResponse(res, 403, "You do not have permission to update this lead");
+    }
+
+    Object.assign(lead, data);
+    await lead.save();
+
+    await Activity.create({
+      leadId: lead._id,
+      type: "UPDATED",
+      description: "Lead details updated",
+      performedBy: req.user._id,
+    });
+
+    const populatedLead = await Lead.findById(lead._id)
+      .populate("assignedTo", "username email")
+      .populate("createdBy", "username email")
+      .lean();
+
+    return successResponse(res, 200, "Lead updated successfully", populatedLead);
+  } catch (err) {
+    console.error("[updateLead] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to update lead");
+  }
+};
+
+// DELETE LEAD
+export const deleteLead = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse(res, 400, "Invalid Lead ID");
+    }
+
+    const lead = await Lead.findById(id);
+    if (!lead) {
+      return errorResponse(res, 404, "Lead not found");
+    }
+
+    await Promise.all([
+      Note.deleteMany({ leadId: id }),
+      Activity.deleteMany({ leadId: id }),
+      Lead.findByIdAndDelete(id),
+    ]);
+
+    return successResponse(res, 200, "Lead deleted successfully");
+  } catch (err) {
+    console.error("[deleteLead] Unexpected error:", err);
+    return errorResponse(res, 500, "Failed to delete lead");
   }
 };
 

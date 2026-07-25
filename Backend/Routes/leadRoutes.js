@@ -5,6 +5,8 @@ import {
   getLeadById,
   assignLead,
   updateLeadStatus,
+  updateLead,
+  deleteLead,
   addNote,
   getLeadNotes,
   getLeadActivities,
@@ -30,6 +32,12 @@ router.patch("/:id/assign", authenticate, authorize(roles.ADMIN), customRateLimi
 
 // Authenticated endpoint for updating lead status
 router.patch("/:id/status", authenticate, customRateLimit(1, 20), updateLeadStatus);
+
+// Authenticated endpoint for updating lead details (name, email, phone, company, message)
+router.patch("/:id", authenticate, customRateLimit(1, 20), updateLead);
+
+// Authenticated admin-only endpoint for deleting a lead
+router.delete("/:id", authenticate, authorize(roles.ADMIN), customRateLimit(1, 10), deleteLead);
 
 // Authenticated endpoints for lead notes
 router.post("/:id/notes", authenticate, customRateLimit(1, 10), addNote);

@@ -1,5 +1,5 @@
 import { useEffect, useState, useContext } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { AuthContext } from '../App.jsx'
 
 const LEAD_STATUS_TRANSITIONS = {
@@ -14,9 +14,13 @@ const LEAD_STATUS_TRANSITIONS = {
 function LeadDetail() {
   const { id } = useParams()
   const { user } = useContext(AuthContext)
+  const navigate = useNavigate()
   const [lead, setLead] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [isEditing, setIsEditing] = useState(false)
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', company: '', message: '' })
+  const [editLoading, setEditLoading] = useState(false)
 
   // Search & assignment state
   const [searchQuery, setSearchQuery] = useState('')
@@ -78,6 +82,64 @@ function LeadDetail() {
       alert('Error updating status')
     } finally {
       setStatusLoading(false)
+    }
+  }
+
+  const handleStartEdit = () => {
+    setEditForm({
+      name: lead.name || '',
+      email: lead.email || '',
+      phone: lead.phone || '',
+      company: lead.company || '',
+      message: lead.message || '',
+    })
+    setIsEditing(true)
+  }
+
+  const handleCancelEdit = () => {
+    setIsEditing(false)
+  }
+
+  const handleEditChange = (e) => {
+    setEditForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+  }
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault()
+    setEditLoading(true)
+    try {
+      const res = await fetch(`/api/leads/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editForm),
+      })
+      const data = await res.json()
+      if (data.success) {
+        setLead(data.data)
+        setIsEditing(false)
+        fetchActivities()
+      } else {
+        alert(data.error || 'Failed to update lead')
+      }
+    } catch {
+      alert('Error updating lead')
+    } finally {
+      setEditLoading(false)
+    }
+  }
+
+  const handleDeleteLead = async () => {
+    if (!confirm('Are you sure you want to delete this lead? This action cannot be undone.')) return
+    try {
+      const res = await fetch(`/api/leads/${id}`, { method: 'DELETE' })
+      const data = await res.json()
+      if (data.success) {
+        navigate('/dashboard')
+      } else {
+        alert(data.error || 'Failed to delete lead')
+      }
+    } catch {
+      alert('Error deleting lead')
     }
   }
 
@@ -219,49 +281,108 @@ function LeadDetail() {
               }}>{lead.status}</span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.95rem' }}>
-              <p><strong>Email:</strong> {lead.email}</p>
-              <p><strong>Phone:</strong> {lead.phone}</p>
-              {lead.company && <p><strong>Company:</strong> {lead.company}</p>}
-              {lead.message && (
-                <div style={{ marginTop: '0.5rem', background: '#f9f9f9', padding: '0.75rem', borderRadius: '4px', borderLeft: '3px solid #ddd' }}>
-                  <strong>Message:</strong>
-                  <p style={{ marginTop: '0.25rem', whiteSpace: 'pre-wrap', color: '#555' }}>{lead.message}</p>
+            {isEditing ? (
+              <form onSubmit={handleSaveEdit}>
+                <div className="form-group">
+                  <label>Name</label>
+                  <input name="name" value={editForm.name} onChange={handleEditChange} required />
                 </div>
-              )}
-              
-              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee', fontSize: '0.85rem', color: '#666' }}>
-                <p><strong>Assigned To:</strong> {lead.assignedTo?.username || 'Unassigned'} ({lead.assignedTo?.email || 'N/A'})</p>
-                <p><strong>Created By:</strong> {lead.createdBy?.username || 'Guest'} ({lead.createdBy?.email || 'N/A'})</p>
-                <p><strong>Created At:</strong> {new Date(lead.createdAt).toLocaleString()}</p>
-                <p><strong>Updated At:</strong> {new Date(lead.updatedAt).toLocaleString()}</p>
-              </div>
-
-              {user && (user.role === 'ADMIN' || lead.assignedTo?._id === user._id) && (() => {
-                const allowedNextStatuses = LEAD_STATUS_TRANSITIONS[lead.status] || [];
-                return (
-                  <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee' }}>
-                    <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>Update Status</label>
-                    {allowedNextStatuses.length === 0 ? (
-                      <p style={{ fontSize: '0.9rem', color: '#666', fontStyle: 'italic' }}>Status finalized ({lead.status}). No further transitions allowed.</p>
-                    ) : (
-                      <select
-                        value={lead.status}
-                        onChange={(e) => handleStatusUpdate(e.target.value)}
-                        disabled={statusLoading}
-                        style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid #ddd', width: '200px' }}
-                      >
-                        <option value={lead.status}>{lead.status}</option>
-                        {allowedNextStatuses.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    )}
+                <div className="form-group">
+                  <label>Email</label>
+                  <input name="email" type="email" value={editForm.email} onChange={handleEditChange} required />
+                </div>
+                <div className="form-group">
+                  <label>Phone</label>
+                  <input name="phone" value={editForm.phone} onChange={handleEditChange} required />
+                </div>
+                <div className="form-group">
+                  <label>Company</label>
+                  <input name="company" value={editForm.company} onChange={handleEditChange} />
+                </div>
+                <div className="form-group">
+                  <label>Message</label>
+                  <textarea
+                    name="message"
+                    value={editForm.message}
+                    onChange={handleEditChange}
+                    rows={3}
+                    style={{ width: '100%', padding: '0.6rem 0.8rem', border: '1px solid #ddd', borderRadius: '4px', resize: 'vertical' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
+                  <button className="btn" type="submit" disabled={editLoading} style={{ flex: 1 }}>
+                    {editLoading ? 'Saving...' : 'Save Changes'}
+                  </button>
+                  <button className="btn btn-danger" type="button" onClick={handleCancelEdit} disabled={editLoading} style={{ flex: 1 }}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.95rem' }}>
+                <p><strong>Email:</strong> {lead.email}</p>
+                <p><strong>Phone:</strong> {lead.phone}</p>
+                {lead.company && <p><strong>Company:</strong> {lead.company}</p>}
+                {lead.message && (
+                  <div style={{ marginTop: '0.5rem', background: '#f9f9f9', padding: '0.75rem', borderRadius: '4px', borderLeft: '3px solid #ddd' }}>
+                    <strong>Message:</strong>
+                    <p style={{ marginTop: '0.25rem', whiteSpace: 'pre-wrap', color: '#555' }}>{lead.message}</p>
                   </div>
-                );
-              })()}
-            </div>
+                )}
+
+                {user && (user.role === 'ADMIN' || lead.assignedTo?._id === user._id) && (
+                  <button className="btn" type="button" onClick={handleStartEdit} style={{ width: 'auto', marginTop: '0.5rem' }}>
+                    Edit Lead
+                  </button>
+                )}
+                
+                <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee', fontSize: '0.85rem', color: '#666' }}>
+                  <p><strong>Assigned To:</strong> {lead.assignedTo?.username || 'Unassigned'} ({lead.assignedTo?.email || 'N/A'})</p>
+                  <p><strong>Created By:</strong> {lead.createdBy?.username || 'Guest'} ({lead.createdBy?.email || 'N/A'})</p>
+                  <p><strong>Created At:</strong> {new Date(lead.createdAt).toLocaleString()}</p>
+                  <p><strong>Updated At:</strong> {new Date(lead.updatedAt).toLocaleString()}</p>
+                </div>
+
+                {user && (user.role === 'ADMIN' || lead.assignedTo?._id === user._id) && (() => {
+                  const allowedNextStatuses = LEAD_STATUS_TRANSITIONS[lead.status] || [];
+                  return (
+                    <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #eee' }}>
+                      <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>Update Status</label>
+                      {allowedNextStatuses.length === 0 ? (
+                        <p style={{ fontSize: '0.9rem', color: '#666', fontStyle: 'italic' }}>Status finalized ({lead.status}). No further transitions allowed.</p>
+                      ) : (
+                        <select
+                          value={lead.status}
+                          onChange={(e) => handleStatusUpdate(e.target.value)}
+                          disabled={statusLoading}
+                          style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid #ddd', width: '200px' }}
+                        >
+                          <option value={lead.status}>{lead.status}</option>
+                          {allowedNextStatuses.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
+
+          {user && user.role === 'ADMIN' && (
+            <div className="info-card" style={{ marginBottom: '1.5rem', border: '1px solid #f5c6cb' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ color: '#d9534f' }}>Danger Zone</h3>
+                <button className="btn btn-danger btn-sm" onClick={handleDeleteLead} style={{ width: 'auto', marginTop: 0 }}>
+                  Delete Lead
+                </button>
+              </div>
+              <p style={{ fontSize: '0.85rem', color: '#666', marginTop: '0.5rem' }}>
+                Deleting this lead will permanently remove it along with all associated notes and activities.
+              </p>
+            </div>
+          )}
 
           {/* Admin Assignment Section */}
           {user && user.role === 'ADMIN' && !lead.assignedTo && (

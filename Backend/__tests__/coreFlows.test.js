@@ -192,4 +192,108 @@ describe("Core Flows", () => {
       expect(after.status).toBe(401);
     });
   });
+
+  describe("Flow 5: Update a lead via PATCH", () => {
+    it("should allow assigned member to update lead fields", async () => {
+      const member = await createUser({
+        username: "updater", email: "updater@test.com",
+      });
+
+      const Lead = (await import("../Models/leadModel.js")).default;
+      const lead = await Lead.create({
+        name: "Original", email: "orig@test.com", phone: "+1234567890",
+        assignedTo: member._id,
+      });
+
+      const loginRes = await request(app)
+        .post("/auth/login")
+        .send({ email: "updater@test.com", password: "Password123" });
+
+      const cookie = loginRes.headers["set-cookie"];
+
+      const res = await request(app)
+        .patch(`/api/leads/${lead._id}`)
+        .set("Cookie", cookie)
+        .send({ name: "Updated Name", company: "New Corp" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.name).toBe("Updated Name");
+      expect(res.body.data.company).toBe("New Corp");
+      expect(res.body.data.email).toBe("orig@test.com");
+    });
+
+    it("should reject updating a lead the member is not assigned to", async () => {
+      const member = await createUser({
+        username: "noupdate", email: "noupdate@test.com",
+      });
+      const otherMember = await createUser({
+        username: "other", email: "other@test.com",
+      });
+
+      const Lead = (await import("../Models/leadModel.js")).default;
+      const lead = await Lead.create({
+        name: "Others Lead", email: "otherlead@test.com", phone: "+1234567890",
+        assignedTo: otherMember._id,
+      });
+
+      const loginRes = await request(app)
+        .post("/auth/login")
+        .send({ email: "noupdate@test.com", password: "Password123" });
+
+      const cookie = loginRes.headers["set-cookie"];
+
+      const res = await request(app)
+        .patch(`/api/leads/${lead._id}`)
+        .set("Cookie", cookie)
+        .send({ name: "Hacked" });
+
+      expect(res.status).toBe(403);
+    });
+  });
+
+  describe("Flow 6: Delete a lead (admin only)", () => {
+    it("should allow admin to delete a lead", async () => {
+      const admin = await createUser({
+        username: "deladmin", email: "deladmin@test.com", role: "ADMIN",
+      });
+
+      const Lead = (await import("../Models/leadModel.js")).default;
+      const lead = await Lead.create({
+        name: "Delete Me", email: "delete@test.com", phone: "+1234567890",
+      });
+
+      const loginRes = await request(app)
+        .post("/auth/login")
+        .send({ email: "deladmin@test.com", password: "Password123" });
+
+      const cookie = loginRes.headers["set-cookie"];
+
+      const res = await request(app)
+        .delete(`/api/leads/${lead._id}`)
+        .set("Cookie", cookie);
+
+      expect(res.status).toBe(200);
+
+      const deleted = await Lead.findById(lead._id);
+      expect(deleted).toBeNull();
+    });
+
+    it("should return 404 when deleting non-existent lead", async () => {
+      const admin = await createUser({
+        username: "deladmin2", email: "deladmin2@test.com", role: "ADMIN",
+      });
+
+      const loginRes = await request(app)
+        .post("/auth/login")
+        .send({ email: "deladmin2@test.com", password: "Password123" });
+
+      const cookie = loginRes.headers["set-cookie"];
+
+      const res = await request(app)
+        .delete("/api/leads/507f1f77bcf86cd799439011")
+        .set("Cookie", cookie);
+
+      expect(res.status).toBe(404);
+    });
+  });
 });

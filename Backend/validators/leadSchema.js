@@ -41,6 +41,39 @@ export const updateStatusSchema = z.object({
   }),
 });
 
+export const updateLeadSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Name is required")
+    .max(100, "Name can't exceed 100 characters")
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email("Please enter a valid email"))
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Phone number must be at least 7 characters long")
+    .max(15, "Phone number can't exceed 15 characters")
+    .regex(/^\+?[0-9\s\-()]+$/, "Please enter a valid phone number")
+    .optional(),
+  company: z
+    .string()
+    .trim()
+    .max(100, "Company name can't exceed 100 characters")
+    .optional(),
+  message: z
+    .string()
+    .trim()
+    .max(1000, "Message can't exceed 1000 characters")
+    .optional(),
+}).refine((data) => Object.keys(data).length > 0, {
+  message: "At least one field must be provided for update",
+});
+
 export const createNoteSchema = z.object({
   text: z
     .string()

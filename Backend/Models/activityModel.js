@@ -9,7 +9,7 @@ const activitySchema = new Schema(
     },
     type: {
       type: String,
-      enum: ["CREATED", "ASSIGNED", "STATUS_UPDATED", "NOTE_ADDED"],
+      enum: ["CREATED", "ASSIGNED", "STATUS_UPDATED", "NOTE_ADDED", "UPDATED"],
       required: true,
     },
     description: {

@@ -146,6 +146,29 @@ function Dashboard() {
                     <p style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
                       Created by: {l.createdBy?.username || 'Guest'} | Assigned to: {l.assignedTo?.username || 'Unassigned'}
                     </p>
+                    {user.role === 'ADMIN' && (
+                      <div style={{ marginTop: '0.3rem' }}>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={async () => {
+                            if (!confirm('Delete this lead permanently?')) return
+                            try {
+                              const res = await fetch(`/api/leads/${l._id}`, { method: 'DELETE' })
+                              const data = await res.json()
+                              if (data.success) {
+                                setLeads((prev) => prev.filter((lead) => lead._id !== l._id))
+                              } else {
+                                alert(data.error || 'Delete failed')
+                              }
+                            } catch {
+                              alert('Error deleting lead')
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}

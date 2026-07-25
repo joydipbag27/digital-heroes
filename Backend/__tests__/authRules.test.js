@@ -82,6 +82,18 @@ describe("Auth Rules", () => {
       const res = await request(app).get("/admin/users");
       expect(res.status).toBe(401);
     });
+
+    it("should reject PATCH /api/leads/:id without auth", async () => {
+      const res = await request(app)
+        .patch("/api/leads/507f1f77bcf86cd799439011")
+        .send({ name: "Hacked" });
+      expect(res.status).toBe(401);
+    });
+
+    it("should reject DELETE /api/leads/:id without auth", async () => {
+      const res = await request(app).delete("/api/leads/507f1f77bcf86cd799439011");
+      expect(res.status).toBe(401);
+    });
   });
 
   describe("Role-based access (MEMBER vs ADMIN)", () => {
@@ -134,6 +146,22 @@ describe("Auth Rules", () => {
 
       const res = await request(app)
         .get(`/api/leads/${lead._id}`)
+        .set("Cookie", cookie);
+
+      expect(res.status).toBe(403);
+    });
+
+    it("should reject MEMBER from deleting a lead with 403", async () => {
+      const member = await createUser({ username: "memberdel", email: "memberdel@test.com" });
+
+      const loginRes = await request(app)
+        .post("/auth/login")
+        .send({ email: "memberdel@test.com", password: "Password123" });
+
+      const cookie = loginRes.headers["set-cookie"];
+
+      const res = await request(app)
+        .delete("/api/leads/507f1f77bcf86cd799439011")
         .set("Cookie", cookie);
 
       expect(res.status).toBe(403);
